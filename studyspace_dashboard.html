@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudySpace Dashboard</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f0f0; color: #111; }
+.app { max-width: 880px; margin: 0 auto; padding: 16px; }
+
+.tabs { display: flex; gap: 3px; background: #ddd; border-radius: 14px; padding: 4px; margin-bottom: 22px; }
+.tab { flex: 1; padding: 10px 6px; border: none; background: transparent; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; color: #666; transition: all 0.2s; }
+.tab.active { background: #fff; color: #111; box-shadow: 0 1px 5px rgba(0,0,0,0.13); }
+
+.section-title { font-size: 22px; font-weight: 800; margin-bottom: 3px; }
+.section-sub { font-size: 12.5px; color: #777; margin-bottom: 14px; }
+
+.session-bar { display: flex; align-items: center; background: #888; border-radius: 14px; padding: 13px 18px; margin-bottom: 6px; cursor: pointer; gap: 10px; user-select: none; }
+.session-bar .sname { flex: 1; }
+.session-bar .sname strong { font-size: 17px; font-weight: 800; color: #fff; display: block; }
+.session-bar .sname span { font-size: 12px; color: #ddd; }
+.session-bar .hist { text-align: right; color: #fff; margin-right: 8px; }
+.session-bar .hist .hscore { font-size: 22px; font-weight: 800; }
+.session-bar .hist .hlabel { font-size: 11px; color: #ddd; }
+.session-bar .chevron { color: #fff; font-size: 18px; transition: transform 0.25s; }
+.session-dropdown { background: #fff; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,0.14); margin-bottom: 14px; overflow: hidden; display: none; }
+.session-dropdown.open { display: block; }
+.sdrop-item { padding: 13px 18px; cursor: pointer; font-size: 14px; font-weight: 600; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; transition: background 0.15s; }
+.sdrop-item:last-child { border-bottom: none; }
+.sdrop-item:hover { background: #f6f6f6; }
+.sdrop-score { font-size: 12px; font-weight: 700; color: #999; }
+
+.metrics-area { display: flex; gap: 20px; align-items: flex-start; margin-bottom: 18px; }
+.donut-col { display: flex; flex-direction: column; align-items: center; gap: 14px; flex-shrink: 0; }
+.donut-wrap { position: relative; }
+.donut-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; pointer-events: none; }
+.donut-center .dscore { font-size: 24px; font-weight: 900; line-height: 1; }
+.donut-center .dlabel { font-size: 9px; color: #888; font-weight: 600; margin-top: 3px; letter-spacing: 0.3px; }
+.legend { display: flex; flex-direction: column; gap: 8px; }
+.legend-item { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.ldot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+
+.stat-grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; align-content: start; }
+.stat-card { background: #888; border-radius: 10px; padding: 13px 15px; }
+.stat-card .val { font-size: 20px; font-weight: 800; color: #fff; }
+.stat-card .lbl { font-size: 11px; color: #ddd; margin-top: 2px; }
+
+.data-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.chip { background: #fff; border: 1.5px solid #e0e0e0; border-radius: 20px; padding: 4px 12px; font-size: 11px; font-weight: 700; color: #555; }
+.chip span { color: #111; }
+
+.chart-section h3 { font-size: 17px; font-weight: 800; }
+.chart-section p { font-size: 12px; color: #777; margin-bottom: 10px; }
+.chart-outer { position: relative; background: #fff; border-radius: 12px; padding: 14px; box-shadow: 0 1px 6px rgba(0,0,0,0.07); }
+canvas.noise-canvas { display: block; width: 100%; cursor: crosshair; }
+.tooltip { position: absolute; background: #111; color: #fff; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; pointer-events: none; display: none; white-space: nowrap; z-index: 10; transform: translate(-50%,-140%); box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+.tooltip::after { content:''; position:absolute; bottom:-5px; left:50%; transform:translateX(-50%); width:8px; height:5px; background:#111; clip-path:polygon(0 0,100% 0,50% 100%); }
+
+.compare-selectors { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+.selector-block label { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #999; display: block; margin-bottom: 6px; }
+.selector-block select { width: 100%; background: #888; border: none; border-radius: 10px; padding: 11px 14px; font-size: 13px; font-weight: 700; color: #fff; cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
+.cards-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.cmp-card { border: 1.5px solid #e0e0e0; border-radius: 14px; padding: 16px; background: #fff; }
+.cmp-card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; }
+.cmp-card .cname { font-size: 16px; font-weight: 800; }
+.cmp-card .cletter { font-size: 18px; font-weight: 800; color: #ccc; }
+.cmp-card .cdate { font-size: 11px; color: #999; margin-bottom: 12px; }
+.cmp-donut-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.cmp-legend { display: flex; flex-direction: column; gap: 5px; }
+.cmp-legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; }
+.cmp-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.cmp-stat { background: #888; border-radius: 8px; padding: 9px 11px; }
+.cmp-stat .v { font-size: 15px; font-weight: 800; color: #fff; }
+.cmp-stat .l { font-size: 10px; color: #ddd; }
+.win-tag { display: inline-block; background: #5bbf6e; color: #fff; font-size: 9px; font-weight: 800; border-radius: 8px; padding: 2px 6px; margin-left: 6px; vertical-align: middle; }
+.lose-tag { display: inline-block; background: #e05a4e; color: #fff; font-size: 9px; font-weight: 800; border-radius: 8px; padding: 2px 6px; margin-left: 6px; vertical-align: middle; }
+
+.goal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 20px; }
+.goal-btn { border: none; border-radius: 24px; padding: 13px 18px; font-size: 14px; font-weight: 700; cursor: pointer; background: #aaa; color: #fff; transition: all 0.18s; }
+.goal-btn.selected { background: #333; }
+.goal-btn:hover:not(.selected) { background: #777; }
+.ranked-label { font-size: 13px; color: #555; font-weight: 600; margin-bottom: 10px; }
+
+.env-card { background: #fff; border-radius: 16px; padding: 16px 18px; margin-bottom: 10px; box-shadow: 0 1px 6px rgba(0,0,0,0.08); display: flex; gap: 16px; align-items: flex-start; }
+.env-rank-num { font-size: 28px; font-weight: 900; width: 32px; flex-shrink: 0; margin-top: 2px; }
+.rank-gold { color: #f0a500; }
+.rank-silver { color: #aaa; }
+.env-body { flex: 1; }
+.env-name { font-size: 16px; font-weight: 800; margin-bottom: 3px; }
+.env-just { font-size: 12px; color: #666; line-height: 1.5; margin-bottom: 10px; }
+.bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+.bar-label { font-size: 11px; font-weight: 700; color: #999; width: 70px; flex-shrink: 0; }
+.bar-track { flex: 1; height: 9px; background: #f0f0f0; border-radius: 5px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 5px; transition: width 0.7s cubic-bezier(.4,0,.2,1); }
+.bar-pct { font-size: 11px; font-weight: 800; width: 38px; text-align: right; flex-shrink: 0; }
+.env-badge { text-align: center; flex-shrink: 0; width: 60px; }
+.badge-num { font-size: 30px; font-weight: 900; line-height: 1; }
+.badge-sub { font-size: 9px; font-weight: 700; color: #aaa; margin-top: 2px; letter-spacing: 0.3px; }
+
+.ai-loading { display: flex; align-items: center; gap: 10px; color: #888; font-size: 13px; padding: 24px 0; }
+.spinner { width: 18px; height: 18px; border: 2.5px solid #e0e0e0; border-top-color: #555; border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.data-source-note { font-size: 11px; color: #bbb; margin-top: 14px; text-align: center; font-style: italic; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('session')">Selected Session</button>
+    <button class="tab" onclick="showTab('compare')">Compare Sessions</button>
+    <button class="tab" onclick="showTab('ai')">AI Recommendation</button>
+  </div>
+
+  <!-- PAGE 1: SESSION -->
+  <div id="page-session">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;">
+      <div class="section-title">Selected tracked session</div>
+      <div style="font-size:13px;font-weight:700;color:#777;">History</div>
+    </div>
+
+    <div class="session-bar" onclick="toggleDropdown()">
+      <div class="sname">
+        <strong id="barName">University Library</strong>
+        <span id="barDate">Monday, Jun 16, Deep reading</span>
+      </div>
+      <div class="hist">
+        <div class="hscore" id="barScore">24</div>
+        <div class="hlabel">Focus score</div>
+      </div>
+      <div class="chevron" id="chevron">&#8964;</div>
+    </div>
+    <div class="session-dropdown" id="sessionDropdown">
+      <div class="sdrop-item" onclick="selectSession('13')">University Library <span class="sdrop-score">Focus score: 24 &nbsp;|&nbsp; 10m 5s</span></div>
+      <div class="sdrop-item" onclick="selectSession('14')">Coffee Shop <span class="sdrop-score">Focus score: 47 &nbsp;|&nbsp; 8m 38s</span></div>
+    </div>
+
+    <div class="metrics-area">
+      <div class="donut-col">
+        <div class="donut-wrap" style="width:148px;height:148px;">
+          <svg id="mainDonut" width="148" height="148" viewBox="0 0 148 148"></svg>
+          <div class="donut-center">
+            <div class="dscore" id="mainScore">24</div>
+            <div class="dlabel">Focus score</div>
+          </div>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="ldot" style="background:#e05a4e;"></div>Focus</div>
+          <div class="legend-item"><div class="ldot" style="background:#5bbf6e;"></div>Calm</div>
+          <div class="legend-item"><div class="ldot" style="background:#4db8e8;"></div>Stillness</div>
+        </div>
+      </div>
+      <div style="flex:1;">
+        <div class="stat-grid" style="margin-bottom:10px;">
+          <div class="stat-card"><div class="val" id="s1">10m 5s</div><div class="lbl">Duration</div></div>
+          <div class="stat-card"><div class="val" id="s2">13</div><div class="lbl">Distractions</div></div>
+          <div class="stat-card"><div class="val" id="s3">72</div><div class="lbl">Motion events</div></div>
+          <div class="stat-card"><div class="val" id="s4">9.28</div><div class="lbl">Avg noise level</div></div>
+        </div>
+        <div class="data-chips" id="chips"></div>
+      </div>
+    </div>
+
+    <div class="chart-section">
+      <h3>Environment noise</h3>
+      <p>Ambient sound across the session — hover to inspect individual readings</p>
+      <div class="chart-outer">
+        <canvas id="noiseCanvas" class="noise-canvas" height="160"></canvas>
+        <div class="tooltip" id="tooltip"></div>
+      </div>
+    </div>
+    <div class="data-source-note">Data source: PROBE_Data.xlsx — sensor readings from reading tracker device</div>
+  </div>
+
+  <!-- PAGE 2: COMPARE -->
+  <div id="page-compare" style="display:none;">
+    <div class="section-title">Choose sessions to compare</div>
+    <div class="section-sub">Examine study-session metrics across environments side by side.</div>
+    <div class="compare-selectors">
+      <div class="selector-block"><label>Session A</label>
+        <select onchange="renderCompare()" id="selA">
+          <option value="13">University Library</option>
+          <option value="14">Coffee Shop</option>
+        </select>
+      </div>
+      <div class="selector-block"><label>Session B</label>
+        <select onchange="renderCompare()" id="selB">
+          <option value="14">Coffee Shop</option>
+          <option value="13">University Library</option>
+        </select>
+      </div>
+    </div>
+    <div class="cards-row" id="compareCards"></div>
+    <div class="data-source-note" style="margin-top:14px;">Data source: PROBE_Data.xlsx</div>
+  </div>
+
+  <!-- PAGE 3: AI -->
+  <div id="page-ai" style="display:none;">
+    <div class="section-title">AI Recommendation</div>
+    <div class="section-sub">Your real PROBE_Data.xlsx sensor data analysed — suitability per study activity</div>
+    <div style="font-size:13px;color:#444;margin-bottom:10px;font-weight:500;">Select today's cognitive goal:</div>
+    <div class="goal-grid">
+      <button class="goal-btn" onclick="pickGoal(this,'Group collaboration')">Group collaboration</button>
+      <button class="goal-btn selected" onclick="pickGoal(this,'Individual studying')">Individual studying</button>
+      <button class="goal-btn" onclick="pickGoal(this,'Reviewing material')">Reviewing material</button>
+      <button class="goal-btn" onclick="pickGoal(this,'Practicing exercises')">Practicing exercises</button>
+    </div>
+    <div class="ranked-label">Ranked environments — based on your collected data:</div>
+    <div id="aiResults"><div class="ai-loading"><div class="spinner"></div>Scoring your environments…</div></div>
+    <div class="data-source-note" style="margin-top:10px;">AI model: Claude claude-sonnet-4-6 via Anthropic API · Fallback: algorithmic scoring from raw sensor data</div>
+  </div>
+</div>
+
+<script>
+// ── REAL DATA extracted from PROBE_Data.xlsx ──────────────────────────────────
+const SESSIONS = {
+  "13": {
+    name:"University Library", date:"Monday, Jun 16, Deep reading",
+    focus:24, calm:36, stillness:39,
+    duration:"10m 5s", distractions:13, motion_events:72, pct_motion:24.1,
+    avg_noise:9.28, max_noise:33.58, std_noise:3.27, spikes:10,
+    noise:[[1,14.675],[7,10.538],[12,8.159],[19,3.812],[24,7.248],[30,6.921],[37,8.793],[43,8.756],[48,9.113],[54,8.252],[61,20.502],[65,7.603],[72,8.626],[78,9.179],[85,9.998],[92,33.584],[98,7.528],[104,12.873],[110,8.031],[116,8.269],[123,8.28],[127,8.553],[133,9.153],[140,9.417],[145,8.516],[152,7.617],[158,8.186],[164,7.442],[171,8.241],[176,10.721],[182,9.036],[188,8.349],[196,8.312],[201,7.945],[207,9.444],[213,8.947],[220,9.323],[226,7.449],[232,6.719],[237,8.944],[244,9.974],[248,8.315],[255,9.107],[262,9.166],[267,8.487],[273,8.609],[279,8.724],[287,8.428],[292,9.01],[299,6.779],[303,7.273],[310,7.639],[315,9.013],[321,11.331],[329,8.448],[335,9.396],[342,9.738],[347,8.884],[352,8.997],[360,12.12],[366,9.196],[372,8.629],[377,8.274],[383,8.227],[388,9.4],[397,7.805],[401,8.447],[408,8.646],[413,9.988],[420,8.869],[425,6.286],[433,9.237],[439,8.655],[444,5.341],[451,8.597],[455,12.617],[463,9.353],[467,9.877],[476,11.095],[482,8.367],[486,9.723],[493,9.721],[500,8.992],[506,9.531],[511,9.544],[516,7.392],[523,10.223],[528,9.85],[536,9.122],[541,9.108],[547,25.213],[554,23.422],[558,11.012],[566,9.594],[570,8.432],[577,8.277],[584,16.594],[589,8.792],[595,9.186],[600,10.704]]
+  },
+  "14": {
+    name:"Coffee Shop", date:"Thursday, Jun 18, Deep reading",
+    focus:47, calm:70, stillness:59,
+    duration:"8m 38s", distractions:29, motion_events:42, pct_motion:16.3,
+    avg_noise:9.00, max_noise:14.65, std_noise:1.09, spikes:0,
+    noise:[[0,10.029],[5,7.29],[11,9.32],[18,9.295],[24,7.969],[30,9.354],[37,7.023],[41,9.002],[48,7.826],[55,8.796],[61,11.12],[68,7.577],[73,8.287],[80,9.853],[86,9.053],[91,8.877],[96,6.942],[103,8.953],[109,8.86],[116,8.781],[120,8.295],[128,7.662],[132,7.772],[139,8.713],[144,8.732],[152,8.548],[156,9.353],[162,8.375],[168,9.65],[175,8.591],[181,9.664],[188,6.43],[194,9.106],[201,9.104],[207,9.485],[212,8.406],[218,8.838],[223,9.336],[231,8.926],[236,8.543],[244,9.404],[248,9.796],[256,9.111],[260,9.688],[268,8.567],[274,8.827],[278,10.283],[284,9.008],[291,7.082],[298,9.271],[303,11.035],[309,8.753],[316,8.926],[320,8.998],[328,9.27],[334,7.645],[338,9.652],[346,7.846],[351,9.867],[359,8.126],[365,8.576],[370,8.994],[376,9.261],[383,11.027],[389,9.912],[395,8.044],[400,8.219],[406,8.293],[413,9.313],[417,8.402],[424,8.406],[429,8.086],[437,10.105],[443,9.57],[450,9.977],[454,9.425],[461,9.906],[468,10.14],[473,8.762],[479,10.89],[484,7.59],[490,8.619],[497,8.2],[502,8.082],[508,10.135],[515,9.705]]
+  }
+};
+
+let currentSession = "13";
+let currentGoal = "Individual studying";
+let aiCache = {};
+
+// ── TABS ──────────────────────────────────────────────────────────────────────
+function showTab(id) {
+  ['session','compare','ai'].forEach((t,i) => {
+    document.getElementById('page-'+t).style.display = t===id?'':'none';
+    document.querySelectorAll('.tab')[i].classList.toggle('active', t===id);
+  });
+  if(id==='compare') renderCompare();
+  if(id==='ai') runAI(currentGoal);
+}
+
+// ── SESSION ───────────────────────────────────────────────────────────────────
+function toggleDropdown() {
+  const dd=document.getElementById('sessionDropdown');
+  dd.classList.toggle('open');
+  document.getElementById('chevron').style.transform=dd.classList.contains('open')?'rotate(180deg)':'';
+}
+function selectSession(id) {
+  currentSession=id;
+  document.getElementById('sessionDropdown').classList.remove('open');
+  document.getElementById('chevron').style.transform='';
+  updateSessionView();
+}
+function updateSessionView() {
+  const s=SESSIONS[currentSession];
+  document.getElementById('barName').textContent=s.name;
+  document.getElementById('barDate').textContent=s.date;
+  document.getElementById('barScore').textContent=s.focus;
+  document.getElementById('mainScore').textContent=s.focus;
+  document.getElementById('s1').textContent=s.duration;
+  document.getElementById('s2').textContent=s.distractions;
+  document.getElementById('s3').textContent=s.motion_events;
+  document.getElementById('s4').textContent=s.avg_noise.toFixed(2);
+  document.getElementById('chips').innerHTML=`
+    <div class="chip">Max noise: <span>${s.max_noise.toFixed(1)}</span></div>
+    <div class="chip">Noise std dev: <span>${s.std_noise.toFixed(2)}</span></div>
+    <div class="chip">Noise spikes &gt;15: <span>${s.spikes}</span></div>
+    <div class="chip">Motion %: <span>${s.pct_motion}%</span></div>
+  `;
+  drawMainDonut(s);
+  setTimeout(()=>drawNoiseChart(s),30);
+}
+
+// ── DONUT ─────────────────────────────────────────────────────────────────────
+function drawDonut(svgEl, rings, cx, cy, outerR, ringW, gap) {
+  svgEl.innerHTML='';
+  rings.forEach((ring,i)=>{
+    const r=outerR-i*(ringW+gap), circ=2*Math.PI*r;
+    const track=document.createElementNS("http://www.w3.org/2000/svg","circle");
+    track.setAttribute('cx',cx);track.setAttribute('cy',cy);track.setAttribute('r',r);
+    track.setAttribute('fill','none');track.setAttribute('stroke','#e0e0e0');track.setAttribute('stroke-width',ringW);
+    svgEl.appendChild(track);
+    const arc=document.createElementNS("http://www.w3.org/2000/svg","circle");
+    arc.setAttribute('cx',cx);arc.setAttribute('cy',cy);arc.setAttribute('r',r);
+    arc.setAttribute('fill','none');arc.setAttribute('stroke',ring.c);arc.setAttribute('stroke-width',ringW);
+    arc.setAttribute('stroke-dasharray',`${(ring.v/100)*circ} ${circ}`);
+    arc.setAttribute('stroke-dashoffset',circ*0.25);
+    arc.setAttribute('stroke-linecap','round');
+    arc.setAttribute('transform',`rotate(-90 ${cx} ${cy})`);
+    svgEl.appendChild(arc);
+  });
+}
+function drawMainDonut(s) {
+  drawDonut(document.getElementById('mainDonut'),
+    [{v:s.focus,c:'#e05a4e'},{v:s.calm,c:'#5bbf6e'},{v:s.stillness,c:'#4db8e8'}],
+    74,74,66,14,5);
+}
+
+// ── NOISE CHART ───────────────────────────────────────────────────────────────
+let chartState=null;
+function drawNoiseChart(s) {
+  const canvas=document.getElementById('noiseCanvas');
+  const W=canvas.parentElement.clientWidth-28, H=160;
+  canvas.width=W; canvas.height=H;
+  const ctx=canvas.getContext('2d');
+  const pts=s.noise, maxX=pts[pts.length-1][0];
+  const rawMax=Math.max(...pts.map(p=>p[1]));
+  const maxY=Math.ceil(rawMax/8)*8;
+  const pad={l:36,r:56,t:12,b:28};
+  const cw=W-pad.l-pad.r, ch=H-pad.t-pad.b;
+  const toX=x=>pad.l+(x/maxX)*cw;
+  const toY=y=>pad.t+ch-(y/maxY)*ch;
+
+  ctx.strokeStyle='#f0f0f0'; ctx.lineWidth=1;
+  for(let v=0;v<=maxY;v+=8){
+    ctx.beginPath();ctx.moveTo(pad.l,toY(v));ctx.lineTo(W-pad.r,toY(v));ctx.stroke();
+    ctx.fillStyle='#ccc';ctx.font='10px sans-serif';ctx.textAlign='right';
+    ctx.fillText(v,pad.l-5,toY(v)+4);
+  }
+
+  const avg=s.avg_noise;
+  ctx.strokeStyle='#555';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);
+  ctx.beginPath();ctx.moveTo(pad.l,toY(avg));ctx.lineTo(W-pad.r+50,toY(avg));ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='#555';ctx.font='bold 10px sans-serif';ctx.textAlign='left';
+  ctx.fillText(`avg ${avg.toFixed(2)}`,W-pad.r+4,toY(avg)+4);
+
+  pts.filter(p=>p[1]>15).forEach(p=>{
+    ctx.fillStyle='rgba(224,90,78,0.18)';
+    ctx.fillRect(toX(p[0])-4,pad.t,8,ch);
+  });
+
+  ctx.beginPath();
+  ctx.moveTo(toX(pts[0][0]),toY(pts[0][1]));
+  for(let i=1;i<pts.length;i++) ctx.lineTo(toX(pts[i][0]),toY(pts[i][1]));
+  ctx.lineTo(toX(pts[pts.length-1][0]),toY(0));
+  ctx.lineTo(toX(pts[0][0]),toY(0));ctx.closePath();
+  const g=ctx.createLinearGradient(0,pad.t,0,H-pad.b);
+  g.addColorStop(0,'rgba(224,90,78,0.25)');g.addColorStop(1,'rgba(224,90,78,0.02)');
+  ctx.fillStyle=g;ctx.fill();
+
+  ctx.beginPath();ctx.strokeStyle='#e05a4e';ctx.lineWidth=2;
+  ctx.moveTo(toX(pts[0][0]),toY(pts[0][1]));
+  for(let i=1;i<pts.length;i++) ctx.lineTo(toX(pts[i][0]),toY(pts[i][1]));
+  ctx.stroke();
+
+  ctx.fillStyle='#bbb';ctx.font='10px sans-serif';ctx.textAlign='center';
+  for(let i=0;i<=6;i++){
+    const sec=(maxX/6)*i,m=Math.floor(sec/60),s2=Math.floor(sec%60);
+    ctx.fillText(`${m}:${String(s2).padStart(2,'0')}`,toX(sec),H-6);
+  }
+  chartState={pts,toX,toY,W,H};
+}
+
+document.getElementById('noiseCanvas').addEventListener('mousemove',function(e){
+  if(!chartState) return;
+  const rect=this.getBoundingClientRect();
+  const scX=this.width/rect.width, scY=this.height/rect.height;
+  const mx=(e.clientX-rect.left)*scX;
+  const {pts,toX,toY}=chartState;
+  let best=0,bestD=Infinity;
+  pts.forEach((p,i)=>{const d=Math.abs(toX(p[0])-mx);if(d<bestD){bestD=d;best=i;}});
+  const p=pts[best],tip=document.getElementById('tooltip');
+  const m=Math.floor(p[0]/60),s2=Math.floor(p[0]%60);
+  const isSpike=p[1]>15;
+  tip.textContent=`${m}:${String(s2).padStart(2,'0')} \u2192 noise: ${p[1].toFixed(2)}${isSpike?' \u26a0 spike':''}`;
+  tip.style.display='block';
+  tip.style.left=(toX(p[0])/scX)+'px';
+  tip.style.top=(toY(p[1])/scY)+'px';
+});
+document.getElementById('noiseCanvas').addEventListener('mouseleave',()=>{
+  document.getElementById('tooltip').style.display='none';
+});
+
+// ── COMPARE ───────────────────────────────────────────────────────────────────
+function renderCompare() {
+  const idA=document.getElementById('selA').value;
+  const idB=document.getElementById('selB').value;
+  const sA=SESSIONS[idA], sB=SESSIONS[idB];
+  const wins={
+    focus: sA.focus>=sB.focus ? [idA,idB] : [idB,idA],
+    calm: sA.calm>=sB.calm ? [idA,idB] : [idB,idA],
+    stillness: sA.stillness>=sB.stillness ? [idA,idB] : [idB,idA],
+    noise: sA.avg_noise<=sB.avg_noise ? [idA,idB] : [idB,idA],
+    distractions: sA.distractions<=sB.distractions ? [idA,idB] : [idB,idA],
+  };
+  document.getElementById('compareCards').innerHTML=[idA,idB].map((id,i)=>{
+    const s=SESSIONS[id], sid='cd_'+id+'_'+i;
+    setTimeout(()=>{
+      const el=document.getElementById(sid);
+      if(el) drawDonut(el,[{v:s.focus,c:'#e05a4e'},{v:s.calm,c:'#5bbf6e'},{v:s.stillness,c:'#4db8e8'}],50,50,44,10,4);
+    },60);
+    const wTag=(metric)=> wins[metric][0]===id
+      ? '<span class="win-tag">BEST</span>'
+      : '<span class="lose-tag">LOWER</span>';
+    return `<div class="cmp-card">
+      <div class="cmp-card-top"><div class="cname">${s.name}</div><div class="cletter">${['A','B'][i]}</div></div>
+      <div class="cdate">${s.date}</div>
+      <div class="cmp-donut-row">
+        <div style="position:relative;width:100px;height:100px;flex-shrink:0;">
+          <svg id="${sid}" width="100" height="100" viewBox="0 0 100 100"></svg>
+          <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;">
+            <div style="font-size:17px;font-weight:900;">${s.focus}</div>
+            <div style="font-size:8px;color:#888;margin-top:2px;">Focus</div>
+          </div>
+        </div>
+        <div class="cmp-legend">
+          <div class="cmp-legend-item"><span style="width:10px;height:10px;border-radius:50%;background:#e05a4e;display:inline-block;"></span>Focus <b>${s.focus}</b></div>
+          <div class="cmp-legend-item"><span style="width:10px;height:10px;border-radius:50%;background:#5bbf6e;display:inline-block;"></span>Calm <b>${s.calm}</b></div>
+          <div class="cmp-legend-item"><span style="width:10px;height:10px;border-radius:50%;background:#4db8e8;display:inline-block;"></span>Stillness <b>${s.stillness}</b></div>
+        </div>
+      </div>
+      <div class="cmp-metrics">
+        <div class="cmp-stat"><div class="v">${s.duration}</div><div class="l">Duration</div></div>
+        <div class="cmp-stat"><div class="v">${s.distractions} ${wTag('distractions')}</div><div class="l">Distractions</div></div>
+        <div class="cmp-stat"><div class="v">${s.motion_events}</div><div class="l">Motion events</div></div>
+        <div class="cmp-stat"><div class="v">${s.avg_noise.toFixed(2)} ${wTag('noise')}</div><div class="l">Avg noise</div></div>
+        <div class="cmp-stat"><div class="v">${s.spikes}</div><div class="l">Noise spikes &gt;15</div></div>
+        <div class="cmp-stat"><div class="v">${s.std_noise.toFixed(2)}</div><div class="l">Noise std dev</div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── AI SCORING ────────────────────────────────────────────────────────────────
+// Weight profiles: [focus_w, quiet_w, calm_w, stillness_w, low_distraction_w]
+const GOAL_WEIGHTS = {
+  "Individual studying":  [0.30, 0.28, 0.18, 0.12, 0.12],
+  "Group collaboration":  [0.10, 0.08, 0.28, 0.28, 0.26],
+  "Reviewing material":   [0.28, 0.24, 0.22, 0.14, 0.12],
+  "Practicing exercises": [0.28, 0.20, 0.20, 0.18, 0.14]
+};
+
+function computeScores(goal) {
+  const w = GOAL_WEIGHTS[goal] || GOAL_WEIGHTS["Individual studying"];
+  return Object.entries(SESSIONS).map(([id,s]) => {
+    const focusFit     = s.focus;
+    const quietFit     = Math.max(0, Math.min(100, Math.round(100 - s.std_noise*14 - s.spikes*4)));
+    const calmFit      = s.calm;
+    const stillnessFit = s.stillness;
+    const distFit      = Math.max(0, Math.min(100, Math.round(100 - s.distractions*2.2)));
+    const overall = Math.round(w[0]*focusFit + w[1]*quietFit + w[2]*calmFit + w[3]*stillnessFit + w[4]*distFit);
+    return { id, name:s.name, overall, focusFit, quietFit, calmFit, stillnessFit, distFit };
+  }).sort((a,b)=>b.overall-a.overall);
+}
+
+function pickGoal(btn, goal) {
+  document.querySelectorAll('.goal-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');
+  currentGoal=goal;
+  aiCache={};
+  runAI(goal);
+}
+
+async function runAI(goal) {
+  if(aiCache[goal]) { renderAI(aiCache[goal]); return; }
+  document.getElementById('aiResults').innerHTML='<div class="ai-loading"><div class="spinner"></div>Asking Claude to analyse your sensor data\u2026</div>';
+  const localScores = computeScores(goal);
+  const s1=SESSIONS["13"], s2=SESSIONS["14"];
+
+  const prompt = `You are a study environment analyst. A student recorded real sensor data from two environments. Based ONLY on this data, score each environment's suitability (0-100%) for the activity: "${goal}".
+
+REAL SENSOR DATA FROM PROBE_Data.xlsx:
+
+University Library (session 13, Jun 16, 10m 5s):
+- Focus score (derived from sensor): ${s1.focus}/100
+- Calm score: ${s1.calm}/100
+- Stillness score: ${s1.stillness}/100
+- Average ambient noise: ${s1.avg_noise} units
+- Max noise peak: ${s1.max_noise} units
+- Noise std deviation: ${s1.std_noise} (HIGH variability)
+- Noise spikes above 15 units: ${s1.spikes} events
+- Physical motion events: ${s1.motion_events} (${s1.pct_motion}% of readings)
+- Distraction events logged: ${s1.distractions}
+
+Coffee Shop (session 14, Jun 18, 8m 38s):
+- Focus score (derived from sensor): ${s2.focus}/100
+- Calm score: ${s2.calm}/100
+- Stillness score: ${s2.stillness}/100
+- Average ambient noise: ${s2.avg_noise} units
+- Max noise peak: ${s2.max_noise} units
+- Noise std deviation: ${s2.std_noise} (LOW variability)
+- Noise spikes above 15 units: ${s2.spikes} events
+- Physical motion events: ${s2.motion_events} (${s2.pct_motion}% of readings)
+- Distraction events logged: ${s2.distractions}
+
+For activity "${goal}", rank both environments and give sub-scores for: Focus fit, Noise fit, Calm fit, Distraction fit (all 0-100).
+Reply ONLY in raw JSON, no markdown:
+{"ranked":[{"name":"...","overall_pct":80,"focus_fit":75,"noise_fit":68,"calm_fit":78,"distraction_fit":82,"justification":"One specific data-driven sentence citing actual numbers."},{"name":"...","overall_pct":51,"focus_fit":48,"noise_fit":55,"calm_fit":60,"distraction_fit":44,"justification":"One specific data-driven sentence citing actual numbers."}]}`;
+
+  try {
+    const resp = await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:700,messages:[{role:"user",content:prompt}]})
+    });
+    if(!resp.ok) throw new Error('HTTP '+resp.status);
+    const data=await resp.json();
+    const raw=data.content.map(b=>b.text||'').join('').replace(/```json|```/g,'').trim();
+    const parsed=JSON.parse(raw);
+    aiCache[goal]=parsed;
+    renderAI(parsed);
+  } catch(err) {
+    // Fallback: algorithmic scoring
+    const justifications = {
+      "University Library": {
+        "Individual studying":`Library's ${s1.std_noise.toFixed(2)} noise std dev and ${s1.spikes} loud spikes hurt deep focus despite only ${s1.distractions} distraction events.`,
+        "Group collaboration":`High physical motion (${s1.pct_motion}% readings) and ${s1.motion_events} events indicate activity, but noise spikes may disrupt group flow.`,
+        "Reviewing material":`Noise variability (std ${s1.std_noise.toFixed(2)}) with ${s1.spikes} spikes can interrupt review consolidation; stillness score ${s1.stillness}/100.`,
+        "Practicing exercises":`${s1.distractions} distractions and ${s1.spikes} loud noise spikes break the focused iteration cycles needed for practice.`
+      },
+      "Coffee Shop": {
+        "Individual studying":`Zero noise spikes, low std dev (${s2.std_noise.toFixed(2)}), and calm score ${s2.calm}/100 aid focus, though ${s2.distractions} distractions are high.`,
+        "Group collaboration":`Consistent noise floor (std ${s2.std_noise.toFixed(2)}), calm score ${s2.calm}/100, and social setting support collaborative energy.`,
+        "Reviewing material":`Steady noise (0 spikes, std ${s2.std_noise.toFixed(2)}) creates a predictable review environment despite ${s2.distractions} distraction events.`,
+        "Practicing exercises":`Low noise variability (std ${s2.std_noise.toFixed(2)}, 0 spikes) helps sustain focused practice, but ${s2.distractions} interruptions are a concern.`
+      }
+    };
+    const ranked = localScores.map(r=>({
+      name: r.name,
+      overall_pct: r.overall,
+      focus_fit: r.focusFit,
+      noise_fit: r.quietFit,
+      calm_fit: r.calmFit,
+      distraction_fit: r.distFit,
+      justification: justifications[r.name][goal]
+    }));
+    aiCache[goal]={ranked};
+    renderAI({ranked});
+  }
+}
+
+function getCol(pct){ return pct>=65?'#5bbf6e':pct>=45?'#e0a84e':'#e05a4e'; }
+
+function renderAI(data) {
+  document.getElementById('aiResults').innerHTML=data.ranked.map((r,i)=>{
+    const col=getCol(r.overall_pct);
+    return `<div class="env-card">
+      <div class="env-rank-num ${i===0?'rank-gold':'rank-silver'}">#${i+1}</div>
+      <div class="env-body">
+        <div class="env-name">${r.name}</div>
+        <div class="env-just">${r.justification}</div>
+        <div class="bar-row">
+          <div class="bar-label">Focus fit</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${r.focus_fit}%;background:#e05a4e;"></div></div>
+          <div class="bar-pct" style="color:#e05a4e;">${r.focus_fit}%</div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label">Noise fit</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${r.noise_fit}%;background:#4db8e8;"></div></div>
+          <div class="bar-pct" style="color:#4db8e8;">${r.noise_fit}%</div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label">Calm fit</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${r.calm_fit}%;background:#5bbf6e;"></div></div>
+          <div class="bar-pct" style="color:#5bbf6e;">${r.calm_fit}%</div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label">Distraction</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${r.distraction_fit}%;background:#a78bfa;"></div></div>
+          <div class="bar-pct" style="color:#a78bfa;">${r.distraction_fit}%</div>
+        </div>
+      </div>
+      <div class="env-badge">
+        <div class="badge-num" style="color:${col};">${r.overall_pct}%</div>
+        <div class="badge-sub">SUITABILITY</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+updateSessionView();
+window.addEventListener('resize',()=>{
+  if(document.getElementById('page-session').style.display!=='none')
+    drawNoiseChart(SESSIONS[currentSession]);
+});
+</script>
+</body>
+</html>
